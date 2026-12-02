@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>GreenQuote — Garden & Landscaping Estimator</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<link rel="stylesheet" href="https://unpkg.com/leaflet-draw@1.0.4/dist/leaflet.draw.css">
+<style>
+:root{--ink:#17251d;--muted:#66756b;--green:#1f6b45;--lime:#d8f36a;--paper:#f5f7f2;--line:#e1e8df;--white:#fff}
+*{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font:15px/1.5 Inter,ui-sans-serif,system-ui,-apple-system,Segoe UI,sans-serif}
+header{background:#10291e;color:#fff;padding:22px max(22px,calc((100vw - 1200px)/2));display:flex;align-items:center;justify-content:space-between;gap:15px}
+.brand{font-size:21px;font-weight:850;letter-spacing:-.7px}.brand span{color:var(--lime)}header small{color:#c6d6cb}
+main{max-width:1200px;margin:28px auto;padding:0 20px}.intro{display:flex;justify-content:space-between;align-items:end;gap:20px;margin-bottom:20px}.intro h1{font-size:clamp(26px,4vw,38px);line-height:1.08;letter-spacing:-1.5px;margin:0 0 8px}.intro p{margin:0;color:var(--muted)}
+.pill{background:#e8f4dc;color:#315b37;padding:7px 12px;border-radius:30px;font-size:12px;font-weight:750;white-space:nowrap}
+.layout{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(330px,.85fr);gap:18px;align-items:start}
+.panel{background:var(--white);border:1px solid var(--line);border-radius:18px;overflow:hidden;box-shadow:0 8px 28px #1a33200a}
+.panelhead{padding:18px 20px 14px;border-bottom:1px solid var(--line)}.panelhead h2{font-size:17px;margin:0 0 3px}.panelhead p{font-size:13px;color:var(--muted);margin:0}
+.searchrow{display:flex;gap:8px;padding:14px 16px}.searchrow input{flex:1;min-width:0}.field,select{width:100%;border:1px solid #d5dfd5;border-radius:10px;padding:11px 12px;background:#fff;color:var(--ink);font:inherit;outline:none}.field:focus,select:focus{border-color:var(--green);box-shadow:0 0 0 3px #1f6b4518}
+button{border:0;border-radius:10px;padding:11px 15px;background:var(--green);color:white;font-weight:750;font:inherit;cursor:pointer}button:hover{filter:brightness(1.07)}button.secondary{background:#edf3ed;color:#244a32}
+#map{height:520px;width:100%;background:#e6ece4}.mapfoot{padding:12px 16px;color:var(--muted);font-size:12px;display:flex;justify-content:space-between;gap:12px}
+.side{display:grid;gap:16px}.section{padding:17px 19px}.fieldlabel{display:block;font-size:12px;font-weight:750;color:#536258;margin:0 0 6px}.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}.service{display:flex;gap:10px;align-items:flex-start;padding:10px 0;border-bottom:1px solid #edf1ec}.service:last-child{border:0}.service input{accent-color:var(--green);margin-top:5px}.service label{flex:1;font-weight:700;font-size:13px}.service small{display:block;color:var(--muted);font-weight:450;font-size:12px}
+.rate{width:88px;padding:7px 8px;border:1px solid #d5dfd5;border-radius:8px;text-align:right;font:inherit;font-size:13px}
+.stats{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:13px}.stat{background:#f1f6ef;border-radius:12px;padding:12px}.stat small{display:block;color:var(--muted);font-size:11px}.stat strong{font-size:21px;letter-spacing:-.5px}
+.total{background:#10291e;color:white;border-radius:14px;padding:17px;margin-top:12px}.total small{color:#c3d6c9}.total strong{display:block;font-size:30px;letter-spacing:-1px}.total em{font-size:12px;color:#c3d6c9;font-style:normal}
+.actions{display:flex;gap:8px;margin-top:12px}.actions button{flex:1}.note{font-size:11px;color:var(--muted);margin:12px 0 0}
+#quoteDetails{font-size:13px;color:#405047;margin-top:10px}.quote-line{display:flex;justify-content:space-between;gap:12px;padding:5px 0;border-bottom:1px dashed #e2e9e1}
+footer{max-width:1200px;margin:20px auto 40px;padding:0 20px;color:#748078;font-size:11px}
+@media(max-width:850px){.layout{grid-template-columns:1fr}.intro{align-items:start;flex-direction:column}#map{height:430px}}
+@media(max-width:480px){header{padding:17px}.mapfoot{flex-direction:column}.two{grid-template-columns:1fr 1fr}.rate{width:75px}}
+@media print{header,.intro,.map-panel,.searchrow,.actions,footer{display:none!important}body{background:white}.layout{display:block}.side{display:block}.panel{box-shadow:none;border:0}.section{padding:8px 0}.total{background:#eee;color:#111}.total small,.total em{color:#444}}
+</style>
+</head>
+<body>
+<header><div class="brand">🌱 Green<span>Quote</span></div><small>Garden & landscaping estimator</small></header>
+<main>
+<div class="intro"><div><h1>Quote the garden.<br>Not the guesswork.</h1><p>Find an address, outline the garden and build an estimate in minutes.</p></div><div class="pill">EARLY ACCESS · ESTIMATES IN EUR</div></div>
+<div class="layout">
+<section class="panel map-panel">
+ <div class="panelhead"><h2>1. Find and measure the property</h2><p>Search an address, switch to satellite, then draw around the lawn or work area.</p></div>
+ <div class="searchrow"><input id="address" class="field" placeholder="Enter address or Eircode…"><button id="find">Find</button></div>
+ <div id="map"></div>
+ <div class="mapfoot"><span id="mapStatus">Search for a property, or zoom to the garden.</span><span>Draw polygon to measure · drag points to adjust</span></div>
+</section>
+<aside class="side">
+ <section class="panel">
+  <div class="panelhead"><h2>2. Garden details</h2><p>Measured area updates the estimate automatically.</p></div>
+  <div class="section">
+   <div class="stats"><div class="stat"><small>Selected area</small><strong id="area">0 m²</strong></div><div class="stat"><small>Approx. acres</small><strong id="acres">0.00</strong></div></div>
+   <div class="two"><div><label class="fieldlabel" for="condition">Garden condition</label><select id="condition"><option value="1">Maintained</option><option value="1.2">Overgrown (+20%)</option><option value="1.4">Very overgrown (+40%)</option></select></div><div><label class="fieldlabel" for="access">Access</label><select id="access"><option value="1">Normal access</option><option value="1.1">Restricted (+10%)</option><option value="1.2">Difficult (+20%)</option></select></div></div>
+  </div>
+ </section>
+ <section class="panel">
+  <div class="panelhead"><h2>3. Choose the work</h2><p>Tick services and edit your own rates.</p></div>
+  <div class="section" id="services">
+   <div class="service"><input type="checkbox" id="mow" checked><label for="mow">Lawn mowing<small>Price per m² of measured area</small></label><input class="rate" type="number" id="rate-mow" value="0.18" min="0" step=".01" aria-label="Mowing price per square metre"></div>
+   <div class="service"><input type="checkbox" id="edge"><label for="edge">Lawn edging<small>Price per m² allowance</small></label><input class="rate" type="number" id="rate-edge" value="0.08" min="0" step=".01" aria-label="Edging rate"></div>
+   <div class="service"><input type="checkbox" id="hedge"><label for="hedge">Hedge trimming<small>Enter estimated hedge length below · €/linear m</small></label><input class="rate" type="number" id="rate-hedge" value="4.50" min="0" step=".1" aria-label="Hedge rate"></div>
+   <div class="service"><input type="checkbox" id="patio"><label for="patio">Patio / path cleaning<small>Price per m² of measured area</small></label><input class="rate" type="number" id="rate-patio" value="2.50" min="0" step=".1" aria-label="Patio cleaning rate"></div>
+   <div class="service"><input type="checkbox" id="clear"><label for="clear">Garden clearance<small>Price per m² of measured area</small></label><input class="rate" type="number" id="rate-clear" value="1.80" min="0" step=".1" aria-label="Clearance rate"></div>
+   <div class="service"><input type="checkbox" id="mulch"><label for="mulch">Mulch / bark application<small>Price per m² of measured area</small></label><input class="rate" type="number" id="rate-mulch" value="3.50" min="0" step=".1" aria-label="Mulch rate"></div>
+   <div class="service"><input type="checkbox" id="plant"><label for="plant">Planting / bed refresh<small>Price per m² of measured area</small></label><input class="rate" type="number" id="rate-plant" value="8.00" min="0" step=".1" aria-label="Planting rate"></div>
+   <div class="two" style="margin-top:12px"><div><label class="fieldlabel" for="hedgeLength">Hedge length (m)</label><input id="hedgeLength" class="field" type="number" min="0" value="0"></div><div><label class="fieldlabel" for="minimum">Minimum call-out (€)</label><input id="minimum" class="field" type="number" min="0" value="45"></div></div>
+  </div>
+ </section>
+ <section class="panel">
+  <div class="panelhead"><h2>4. Your estimate</h2><p>Adjust rates to match your business costs.</p></div>
+  <div class="section">
+   <div id="quoteDetails"><div class="quote-line"><span>Draw an area to start</span><strong>—</strong></div></div>
+   <div class="total"><small>Estimated customer price</small><strong id="total">€45.00</strong><em id="minimumNote">Minimum call-out applied · excludes any separately agreed materials</em></div>
+   <div class="actions"><button id="print">Print / Save PDF</button><button class="secondary" id="reset">Clear area</button></div>
+   <p class="note">Planning estimate only, not a binding quote. Satellite imagery may be outdated and cannot identify property boundaries or surface types with certainty. Confirm measurements, access, waste removal and materials with the customer before quoting.</p>
+  </div>
+ </section>
+</aside>
+</div>
+</main>
+<footer>Map imagery © Esri and its data providers. Address search by OpenStreetMap Nominatim. Use imagery and address services in accordance with their respective terms. Your drawings and settings stay in this browser; this prototype does not send customer details to a server.</footer>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://unpkg.com/leaflet-draw@1.0.4/dist/leaflet.draw.js"></script>
+<script src="https://unpkg.com/@turf/turf@6.5.0/turf.min.js"></script>
+<script>
+const map=L.map('map').setView([52.35,-7.7],14);
+const imagery=L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{maxZoom:19,attribution:'Tiles © Esri — Sources: Esri, Maxar, Earthstar Geographics, and the GIS User Community'}).addTo(map);
+const streets=L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap contributors'});
+L.control.layers({'Satellite imagery':imagery,'Street map':streets}).addTo(map);
+const drawn=new L.FeatureGroup().addTo(map);
+map.addControl(new L.Control.Draw({draw:{polyline:false,rectangle:false,circle:false,circlemarker:false,marker:false,polygon:{allowIntersection:false,showArea:true,shapeOptions:{color:'#d8f36a',weight:3,fillOpacity:.22}}},edit:{featureGroup:drawn}}));
+let areaM2=0;
+function fmt(n){return new Intl.NumberFormat('en-IE',{style:'currency',currency:'EUR'}).format(n)}
+function recalc(){
+ const lines=[];let subtotal=0;
+ const area=areaM2, cond=Number(document.getElementById('condition').value),access=Number(document.getElementById('access').value);
+ const jobs=[['mow','Lawn mowing',area],['edge','Lawn edging',area],['patio','Patio / path cleaning',area],['clear','Garden clearance',area],['mulch','Mulch / bark application',area],['plant','Planting / bed refresh',area],['hedge','Hedge trimming',Number(document.getElementById('hedgeLength').value)||0]];
+ jobs.forEach(([id,label,qty])=>{if(document.getElementById(id).checked&&qty>0){const rate=Number(document.getElementById('rate-'+id).value)||0;const cost=qty*rate;subtotal+=cost;lines.push([label,`${qty.toFixed(1)} × ${fmt(rate)}`,fmt(cost)])}});
+ const adjusted=subtotal*cond*access,minimum=Number(document.getElementById('minimum').value)||0,total=Math.max(adjusted,minimum);
+ document.getElementById('quoteDetails').innerHTML=lines.length?lines.map(x=>`<div class="quote-line"><span>${x[0]}<br><small>${x[1]}</small></span><strong>${x[2]}</strong></div>`).join(''):`<div class="quote-line"><span>${area>0?'Select at least one service':'Draw a garden area to start'}</span><strong>—</strong></div>`;
+ if(cond!==1||access!==1)document.getElementById('quoteDetails').innerHTML+=`<div class="quote-line"><span>Condition & access adjustment</span><strong>${fmt(adjusted-subtotal)}</strong></div>`;
+ document.getElementById('total').textContent=fmt(total);
+ document.getElementById('minimumNote').textContent=adjusted<minimum?'Minimum call-out applied · excludes separately agreed materials':'Estimate · excludes separately agreed materials';
+ document.getElementById('area').textContent=area.toLocaleString('en-IE',{maximumFractionDigits:1})+' m²';
+ document.getElementById('acres').textContent=(area/4046.856).toFixed(3);
+}
+map.on(L.Draw.Event.CREATED,e=>{drawn.clearLayers();drawn.addLayer(e.layer);updateArea(e.layer)});
+map.on(L.Draw.Event.EDITED,e=>e.layers.eachLayer(updateArea));
+map.on(L.Draw.Event.DELETED,()=>{areaM2=0;recalc();document.getElementById('mapStatus').textContent='Area cleared. Draw another polygon.'});
+function updateArea(layer){const geo=layer.toGeoJSON();areaM2=turf.area(geo);recalc();document.getElementById('mapStatus').textContent='Garden outline measured. Drag the corners to refine it.'}
+document.getElementById('find').onclick=async()=>{const q=document.getElementById('address').value.trim();if(!q)return;const b=document.getElementById('find');b.disabled=true;b.textContent='Searching…';try{const u='https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&q='+encodeURIComponent(q);const r=await fetch(u);if(!r.ok)throw Error('Search service unavailable');const d=await r.json();if(!d.length)throw Error('No matching address found. Try adding town or Eircode.');map.setView([+d[0].lat,+d[0].lon],19);document.getElementById('mapStatus').textContent='Found: '+d[0].display_name}catch(e){document.getElementById('mapStatus').textContent=e.message}finally{b.disabled=false;b.textContent='Find'}};
+document.getElementById('address').addEventListener('keydown',e=>{if(e.key==='Enter')document.getElementById('find').click()});
+document.querySelectorAll('input,select').forEach(el=>{if(el.id!=='address')el.addEventListener('input',recalc);el.addEventListener('change',recalc)});
+document.getElementById('print').onclick=()=>window.print();
+document.getElementById('reset').onclick=()=>{drawn.clearLayers();areaM2=0;recalc();document.getElementById('mapStatus').textContent='Area cleared. Draw another polygon.'};
+recalc();
+</script>
+</body></html>
